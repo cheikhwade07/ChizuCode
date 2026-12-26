@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, WheelEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { queryRepo, queryWorkflow, type QuerySource, type WorkflowFlow } from './adapter';
+import { getExampleRepo, queryRepo, queryWorkflow, type QuerySource, type WorkflowFlow } from './adapter';
 import { ChatInput } from './ChatInput';
 
 interface ScopeInfo {
@@ -43,6 +43,7 @@ export function ChatPanel({ repoId, scope, isAnimating = false, onQuerySubmitted
   const [isLoading, setIsLoading] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
   const [mode, setMode] = useState<ChatMode>("rag");
+  const [starterQuestions, setStarterQuestions] = useState<string[]>([]);
   const messageListRef = useRef<HTMLDivElement>(null);
   const previousScopeKeyRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -64,6 +65,18 @@ export function ChatPanel({ repoId, scope, isAnimating = false, onQuerySubmitted
     setIsPanelOpen(true);
     previousScopeKeyRef.current = null;
     abortRef.current?.abort();
+  }, [repoId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getExampleRepo()
+      .then((example) => {
+        if (!cancelled) setStarterQuestions(example?.repo_id === repoId ? example.questions : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [repoId]);
 
   useEffect(() => {
@@ -332,6 +345,20 @@ export function ChatPanel({ repoId, scope, isAnimating = false, onQuerySubmitted
           >
             Show responses
           </button>
+        )}
+        {!hasMessages && starterQuestions.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {starterQuestions.map((question) => (
+              <button
+                key={question}
+                type="button"
+                onClick={() => handleQuery(question)}
+                className="rounded-full border-2 border-[#B0A695] bg-[#F3EEEA] px-3 py-1.5 text-left text-xs font-medium text-[#433b33] shadow-[3px_3px_0_#000] transition hover:bg-[#D7E3EA]"
+              >
+                {question}
+              </button>
+            ))}
+          </div>
         )}
         <div
           className="mb-2 inline-flex rounded-xl border-2 border-[#B0A695] bg-[#EBE3D5] p-1 shadow-[4px_4px_0_#000]"

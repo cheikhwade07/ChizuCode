@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState, type SVGProps } from "react";
 import { useRouter } from "next/navigation";
 import { IngestionProgress } from "@/components/GraphViewer/IngestionProgress";
-import { ApiError, getRepoQuota, ingestRepo, pollRepoStatus, type RepoQuota } from "@/components/GraphViewer/adapter";
+import { ApiError, getExampleRepo, getRepoQuota, ingestRepo, pollRepoStatus, type ExampleRepo, type RepoQuota } from "@/components/GraphViewer/adapter";
 
 const submaps = [
   {
@@ -103,6 +103,7 @@ export default function Home() {
   const [inputError, setInputError] = useState("");
   const [phase, setPhase] = useState<IngestPhase>({ kind: "idle" });
   const [quota, setQuota] = useState<RepoQuota | null>(null);
+  const [example, setExample] = useState<ExampleRepo | null>(null);
 
   const totalFiles = submaps.reduce(
       (count, submap) => count + submap.files.length,
@@ -194,6 +195,11 @@ export default function Home() {
         .catch(() => {
           if (!cancelled) setQuota(null);
         });
+    getExampleRepo()
+        .then((repo) => {
+          if (!cancelled) setExample(repo);
+        })
+        .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -299,7 +305,26 @@ export default function Home() {
                   </button>
                 </div>
 
-                {quota && (
+                {example && (
+                    <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                      <button
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => {
+                            localStorage.setItem("chizu_repo_id", example.repo_id);
+                            router.push("/graph");
+                          }}
+                          className="min-h-14 rounded-2xl border-[2px] border-[#24496f] bg-[#2F5D8C] px-8 text-lg font-semibold text-[#F3EEEA] shadow-[6px_6px_0_#000] transition hover:bg-[#24496f] disabled:opacity-60"
+                      >
+                        Try an example
+                      </button>
+                      <span className="text-sm text-[#776B5D]">
+                        Opens {example.name}, already analyzed.
+                      </span>
+                    </div>
+                )}
+
+                {quota?.enabled && (
                     <p className="mt-3 text-left text-sm text-[#776B5D]">
                       {quota.used} of {quota.limit} repository ingestions used in the last 24 hours.
                     </p>

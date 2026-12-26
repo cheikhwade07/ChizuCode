@@ -111,6 +111,7 @@ export interface RepoStatus {
 }
 
 export interface RepoQuota {
+    enabled: boolean;
     limit: number;
     used: number;
     remaining: number;
@@ -225,11 +226,24 @@ export async function getRepoQuota(): Promise<RepoQuota> {
     if (!res.ok) throw new Error(await readErrorDetail(res, `Repo quota check failed: ${res.statusText}`));
     const payload = await res.json();
     return {
+        enabled: payload?.enabled !== false,
         limit: Number(payload?.limit ?? 3),
         used: Number(payload?.used ?? 0),
         remaining: Number(payload?.remaining ?? 0),
         resets_in_hours: Number(payload?.resets_in_hours ?? 24),
     };
+}
+
+export interface ExampleRepo {
+    repo_id: string;
+    name: string;
+    questions: string[];
+}
+
+/** The already analyzed example repo, or null when there is none. */
+export async function getExampleRepo(): Promise<ExampleRepo | null> {
+    const res = await fetchWithTimeout(`${API_BASE}/repo/example`, {}, STATUS_REQUEST_TIMEOUT_MS, "Example repo check");
+    return res.ok ? res.json() : null;
 }
 
 export async function ingestRepo(githubUrl: string): Promise<IngestResponse> {
@@ -340,8 +354,7 @@ export async function queryRepo(
 
         const payload = await res.json().catch(() => null);
         if (!res.ok) {
-            const detail = typeof payload?.detail === "string" ? payload.detail : res.statusText;
-            throw new Error(detail || "Query failed");
+            throw new Error(getErrorMessage(payload, "Query failed"));
         }
 
         return {
@@ -385,8 +398,7 @@ export async function queryWorkflow(
 
         const payload = await res.json().catch(() => null);
         if (!res.ok) {
-            const detail = typeof payload?.detail === "string" ? payload.detail : res.statusText;
-            throw new Error(detail || "Workflow request failed");
+            throw new Error(getErrorMessage(payload, "Workflow request failed"));
         }
 
         return {
