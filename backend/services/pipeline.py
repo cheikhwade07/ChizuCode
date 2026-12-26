@@ -137,6 +137,10 @@ async def run_pipeline(repo_id: str, github_url: str) -> None:
         logger.info("[%s] summarizing and embedding chunks", repo_id)
         await asyncio.to_thread(set_repo_phase, repo_id, "embedding")
         enriched = await process_chunks(chunks)
+        # Without vectors the map is empty and questions fail, so do not save it as ready.
+        for kind in ("summary_vector", "code_vector"):
+            if all(chunk[kind] is None for chunk in enriched):
+                raise RuntimeError("The AI service is unavailable right now. Please try again later.")
         logger.info("[%s] embedding complete", repo_id)
 
         # ── 6. Store chunks ──────────────────────────────────────────────

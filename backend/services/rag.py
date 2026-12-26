@@ -51,8 +51,8 @@ logger = logging.getLogger(__name__)
 # Config
 # ---------------------------------------------------------------------------
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY", "").strip()
 
 if not GEMINI_API_KEY:
     raise RuntimeError("GEMINI_API_KEY is not set")

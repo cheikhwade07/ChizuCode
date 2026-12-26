@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # Configuration
 # ---------------------------------------------------------------------------
 
-VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY")
+VOYAGE_API_KEY = os.getenv("VOYAGE_API_KEY", "").strip()
 if not VOYAGE_API_KEY:
     raise RuntimeError("VOYAGE_API_KEY is not set")
 
@@ -43,12 +43,12 @@ def _load_gemini_keys() -> list[str]:
     keys = []
     # numbered keys first
     for i in range(1, 20):
-        k = os.getenv(f"GEMINI_API_KEY_{i}")
+        k = os.getenv(f"GEMINI_API_KEY_{i}", "").strip()
         if k:
             keys.append(k)
     # fallback to base key
     if not keys:
-        base = os.getenv("GEMINI_API_KEY")
+        base = os.getenv("GEMINI_API_KEY", "").strip()
         if not base:
             raise RuntimeError("No Gemini API key found. Set GEMINI_API_KEY or GEMINI_API_KEY_1, _2, ...")
         keys.append(base)

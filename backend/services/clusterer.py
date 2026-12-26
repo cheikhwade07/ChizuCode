@@ -48,7 +48,7 @@ load_dotenv()
 GOOGLE_CLOUD_PROJECT  = os.getenv("GOOGLE_CLOUD_PROJECT")
 GOOGLE_CLOUD_LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 
-_gemini = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+_gemini = genai.Client(api_key=os.getenv("GEMINI_API_KEY", "").strip())
 
 GEMINI_MODEL = "gemini-2.5-flash-lite"
 GEMINI_TIMEOUT_SECONDS = 45
@@ -58,7 +58,7 @@ FAST_CLUSTER_LABELS = os.getenv("FAST_CLUSTER_LABELS", "false").strip().lower() 
     "yes",
     "on",
 }
-CLUSTER_TREE_SCHEMA_VERSION = 2
+CLUSTER_TREE_SCHEMA_VERSION = 3
 MAX_CHILDREN_PER_CLUSTER = 15
 
 
