@@ -240,10 +240,10 @@ export interface ExampleRepo {
     questions: string[];
 }
 
-/** The already analyzed example repo, or null when there is none. */
-export async function getExampleRepo(): Promise<ExampleRepo | null> {
-    const res = await fetchWithTimeout(`${API_BASE}/repo/example`, {}, STATUS_REQUEST_TIMEOUT_MS, "Example repo check");
-    return res.ok ? res.json() : null;
+/** Example repos that are already analyzed. */
+export async function getExampleRepos(): Promise<ExampleRepo[]> {
+    const res = await fetchWithTimeout(`${API_BASE}/repo/examples`, {}, STATUS_REQUEST_TIMEOUT_MS, "Example repos check");
+    return res.ok ? res.json() : [];
 }
 
 export async function ingestRepo(githubUrl: string): Promise<IngestResponse> {

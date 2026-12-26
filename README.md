@@ -224,7 +224,7 @@ Limits apply to the deployed backend only. The Dockerfile sets `USAGE_LIMITS=on`
 
 The live site also limits questions to 500 characters and answers to 2,048 tokens.
 
-The "Try an example" button opens `EXAMPLE_REPO_URL` (this repository by default). It only appears once that repository has been analyzed.
+The home page also offers example repositories, listed in `backend/services/examples.py`. Each one only appears once it has been analyzed.
 
 ## Deployment Notes
 

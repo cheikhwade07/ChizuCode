@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, WheelEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { getExampleRepo, queryRepo, queryWorkflow, type QuerySource, type WorkflowFlow } from './adapter';
+import { getExampleRepos, queryRepo, queryWorkflow, type QuerySource, type WorkflowFlow } from './adapter';
 import { ChatInput } from './ChatInput';
 
 interface ScopeInfo {
@@ -69,9 +69,10 @@ export function ChatPanel({ repoId, scope, isAnimating = false, onQuerySubmitted
 
   useEffect(() => {
     let cancelled = false;
-    getExampleRepo()
-      .then((example) => {
-        if (!cancelled) setStarterQuestions(example?.repo_id === repoId ? example.questions : []);
+    getExampleRepos()
+      .then((examples) => {
+        const example = examples.find((repo) => repo.repo_id === repoId);
+        if (!cancelled) setStarterQuestions(example?.questions ?? []);
       })
       .catch(() => {});
     return () => {

@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from backend.db.database import get_repo
-from backend.services.example import get_saved_answer, save_answer
+from backend.services.examples import get_saved_answer, save_answer
 from backend.services.limits import LIMITS_ENABLED, MAX_CONTEXT_CHUNKS, check_question, spend_question
 from backend.services.rag import query_repo
 

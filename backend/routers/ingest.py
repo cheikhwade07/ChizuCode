@@ -30,7 +30,7 @@ from backend.services.clusterer import (
     _validate_tree_limits,
 )
 
-from backend.services.example import EXAMPLE_REPO_URL, STARTER_QUESTIONS
+from backend.services.examples import EXAMPLE_REPOS, starter_questions
 from backend.services.limits import (
     LIMITS_ENABLED,
     VISITOR_DAILY_INGESTS,
@@ -111,20 +111,30 @@ async def get_quota(request: Request):
     return await _quota_for_ip(client_ip(request))
 
 
-@router.get("/repo/example")
-async def get_example_repo():
+async def _find_ready_repo(github_url: str) -> dict | None:
+    for url in (github_url, f"{github_url}.git"):
+        repo = await asyncio.to_thread(get_repo_by_github_url, url)
+        if (
+            repo
+            and repo["status"] == "ready"
+            and _is_current_cluster_tree(repo.get("cluster_tree"))
+        ):
+            return repo
+    return None
+
+
+@router.get("/repo/examples")
+async def get_example_repos():
     """
-    Return the example repo if it is already analyzed. Never starts an analysis.
+    Return the example repos that are already analyzed. Never starts an analysis.
     Must stay above /repo/{repo_id}, like /repo/quota.
     """
-    repo = await asyncio.to_thread(get_repo_by_github_url, EXAMPLE_REPO_URL)
-    if (
-        not repo
-        or repo["status"] != "ready"
-        or not _is_current_cluster_tree(repo.get("cluster_tree"))
-    ):
-        raise HTTPException(status_code=404, detail="example repo is not analyzed yet")
-    return {"repo_id": str(repo["id"]), "name": repo["name"], "questions": STARTER_QUESTIONS}
+    repos = await asyncio.gather(*(_find_ready_repo(url) for url in EXAMPLE_REPOS))
+    return [
+        {"repo_id": str(repo["id"]), "name": repo["name"], "questions": starter_questions(repo)}
+        for repo in repos
+        if repo
+    ]
 
 
 @router.post("/repo", response_model=IngestResponse, status_code=202)

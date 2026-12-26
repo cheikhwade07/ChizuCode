@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState, type SVGProps } from "react";
 import { useRouter } from "next/navigation";
 import { IngestionProgress } from "@/components/GraphViewer/IngestionProgress";
-import { ApiError, getExampleRepo, getRepoQuota, ingestRepo, pollRepoStatus, type ExampleRepo, type RepoQuota } from "@/components/GraphViewer/adapter";
+import { ApiError, getExampleRepos, getRepoQuota, ingestRepo, pollRepoStatus, type ExampleRepo, type RepoQuota } from "@/components/GraphViewer/adapter";
 
 const submaps = [
   {
@@ -103,7 +103,7 @@ export default function Home() {
   const [inputError, setInputError] = useState("");
   const [phase, setPhase] = useState<IngestPhase>({ kind: "idle" });
   const [quota, setQuota] = useState<RepoQuota | null>(null);
-  const [example, setExample] = useState<ExampleRepo | null>(null);
+  const [examples, setExamples] = useState<ExampleRepo[]>([]);
 
   const totalFiles = submaps.reduce(
       (count, submap) => count + submap.files.length,
@@ -195,9 +195,9 @@ export default function Home() {
         .catch(() => {
           if (!cancelled) setQuota(null);
         });
-    getExampleRepo()
-        .then((repo) => {
-          if (!cancelled) setExample(repo);
+    getExampleRepos()
+        .then((repos) => {
+          if (!cancelled) setExamples(repos);
         })
         .catch(() => {});
     return () => {
@@ -305,22 +305,32 @@ export default function Home() {
                   </button>
                 </div>
 
-                {example && (
-                    <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                      <button
-                          type="button"
-                          disabled={isLoading}
-                          onClick={() => {
-                            localStorage.setItem("chizu_repo_id", example.repo_id);
-                            router.push("/graph");
-                          }}
-                          className="min-h-14 rounded-2xl border-[2px] border-[#24496f] bg-[#2F5D8C] px-8 text-lg font-semibold text-[#F3EEEA] shadow-[6px_6px_0_#000] transition hover:bg-[#24496f] disabled:opacity-60"
-                      >
-                        Try an example
-                      </button>
-                      <span className="text-sm text-[#776B5D]">
-                        Opens {example.name}, already analyzed.
-                      </span>
+                {examples.length > 0 && (
+                    <div className="mt-7">
+                      <p className="text-base font-semibold text-[#433b33]">
+                        No link handy? Try a repo that&apos;s already analyzed:
+                      </p>
+                      <div className="mt-3 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+                        {examples.map((example, index) => (
+                            <button
+                                key={example.repo_id}
+                                type="button"
+                                disabled={isLoading}
+                                title={example.name}
+                                onClick={() => {
+                                  localStorage.setItem("chizu_repo_id", example.repo_id);
+                                  router.push("/graph");
+                                }}
+                                className={`min-h-14 rounded-2xl border-[2px] px-7 text-lg font-semibold shadow-[6px_6px_0_#000] transition disabled:opacity-60 ${
+                                    index === 0
+                                        ? "border-[#24496f] bg-[#2F5D8C] text-[#F3EEEA] hover:bg-[#24496f]"
+                                        : "border-[#B0A695] bg-[#DDD4C7] text-[#221d18] hover:bg-[#EBE3D5]"
+                                }`}
+                            >
+                              {example.name.split("/").pop()}
+                            </button>
+                        ))}
+                      </div>
                     </div>
                 )}
 

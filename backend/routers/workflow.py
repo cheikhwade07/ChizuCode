@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.db.database import get_repo
-from backend.services.example import get_saved_answer, save_answer
+from backend.services.examples import get_saved_answer, save_answer
 from backend.services.limits import check_question, spend_question
 from backend.services.workflow import build_workflow_response
 

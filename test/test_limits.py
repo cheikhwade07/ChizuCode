@@ -13,7 +13,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://unused")
 import pytest
 from fastapi import HTTPException
 
-from backend.services import example, limits
+from backend.services import examples, limits
 
 
 def _request(headers=None):
@@ -51,16 +51,17 @@ def test_visitor_cannot_choose_their_ip():
 
 
 def test_only_good_example_answers_are_saved():
-    question = example.STARTER_QUESTIONS[0]
-    repo = {"id": "1", "github_url": example.EXAMPLE_REPO_URL, "updated_at": "a"}
+    url, questions = next(iter(examples.EXAMPLE_REPOS.items()))
+    question = questions[0]
+    repo = {"id": "1", "github_url": f"{url}.git", "updated_at": "a"}
     good = {"answer": "yes", "confidence": "high", "sources": [{}]}
 
-    example.save_answer(repo, "query", question, {**good, "confidence": "low"})
-    assert example.get_saved_answer(repo, "query", question) is None
-    example.save_answer({**repo, "github_url": "other"}, "query", question, good)
-    assert example.get_saved_answer({**repo, "github_url": "other"}, "query", question) is None
+    examples.save_answer(repo, "query", question, {**good, "confidence": "low"})
+    assert examples.get_saved_answer(repo, "query", question) is None
+    examples.save_answer({**repo, "github_url": "other"}, "query", question, good)
+    assert examples.get_saved_answer({**repo, "github_url": "other"}, "query", question) is None
 
-    example.save_answer(repo, "query", question, good)
-    assert example.get_saved_answer(repo, "query", question) == good
-    assert example.get_saved_answer(repo, "workflow", question) is None
-    assert example.get_saved_answer({**repo, "updated_at": "b"}, "query", question) is None
+    examples.save_answer(repo, "query", question, good)
+    assert examples.get_saved_answer(repo, "query", question) == good
+    assert examples.get_saved_answer(repo, "workflow", question) is None
+    assert examples.get_saved_answer({**repo, "updated_at": "b"}, "query", question) is None
