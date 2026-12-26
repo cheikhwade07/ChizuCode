@@ -558,10 +558,8 @@ async def _build_cluster(
             if 1 < len(path_groups) <= len(files):
                 groups = path_groups
             else:
-                groups = [
-                    files[i:i + max_group_size]
-                    for i in range(0, len(files), max_group_size)
-                ]
+                # One group of the same files would recurse forever.
+                groups = [[file] for file in files]
 
         groups = _limit_group_count(groups)
 
