@@ -8,12 +8,15 @@ without changing normal question answering behavior.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.db.database import get_repo
+from backend.services.example import get_saved_answer, save_answer
+from backend.services.limits import check_question, spend_question
 from backend.services.workflow import build_workflow_response
 
 logger = logging.getLogger(__name__)
@@ -68,10 +71,11 @@ class WorkflowResponse(BaseModel):
 
 
 @router.post("/repo/{repo_id}/workflow", response_model=WorkflowResponse)
-async def workflow_repo_endpoint(repo_id: str, body: WorkflowRequest):
+async def workflow_repo_endpoint(repo_id: str, body: WorkflowRequest, request: Request):
     repo_id = repo_id.strip('"')
     if not body.question.strip():
         raise HTTPException(status_code=422, detail="question cannot be empty")
+    check_question(body.question)
 
     repo = get_repo(repo_id)
     if repo is None:
@@ -80,10 +84,16 @@ async def workflow_repo_endpoint(repo_id: str, body: WorkflowRequest):
         raise HTTPException(status_code=409, detail=f"repo is not ready - current status: {repo['status']}")
 
     logger.info("workflow repo=%s domain=%s question=%s", repo_id, body.domain_id, body.question[:80])
+    saved = get_saved_answer(repo, "workflow", body.question)
+    if saved:
+        return WorkflowResponse(**saved)
+
+    await asyncio.to_thread(spend_question, request)
     result = await build_workflow_response(
         question=body.question,
         repo=repo,
         repo_id=repo_id,
         domain_id=body.domain_id,
     )
+    save_answer(repo, "workflow", body.question, result)
     return WorkflowResponse(**result)

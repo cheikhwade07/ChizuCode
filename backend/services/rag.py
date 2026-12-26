@@ -41,6 +41,7 @@ from google import genai
 from google.genai import types
 
 from backend.db.database import search_summary_vectors, search_code_vectors
+from backend.services.limits import MAX_ANSWER_TOKENS
 
 load_dotenv()
 logger = logging.getLogger(__name__)
@@ -219,7 +220,10 @@ async def _synthesize_answer(question: str, chunks: list[dict]) -> dict:
                 response = await _gemini.aio.models.generate_content(
                     model=GEMINI_GENERATE_MODEL,
                     contents=prompt,
-                    config=types.GenerateContentConfig(temperature=0.1),
+                    config=types.GenerateContentConfig(
+                        temperature=0.1,
+                        max_output_tokens=MAX_ANSWER_TOKENS,
+                    ),
                 )
                 text = (response.text or "").strip()
                 text = re.sub(r"^```json\s*", "", text)

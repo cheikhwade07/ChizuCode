@@ -9,7 +9,6 @@ from __future__ import annotations
 from backend.services.pipeline import run_pipeline
 from backend.services.github import RepoIngestionError
 import asyncio
-from ipaddress import ip_address
 import logging
 from urllib.parse import urlparse
 from pydantic import BaseModel
@@ -31,10 +30,16 @@ from backend.services.clusterer import (
     _validate_tree_limits,
 )
 
+from backend.services.example import EXAMPLE_REPO_URL, STARTER_QUESTIONS
+from backend.services.limits import (
+    LIMITS_ENABLED,
+    VISITOR_DAILY_INGESTS,
+    client_ip,
+    spend_ingest,
+)
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
-DAILY_INGEST_LIMIT = 3
-LOCAL_DEV_IPS = {"127.0.0.1", "::1", "localhost"}
 
 
 # ---------------------------------------------------------------------------
@@ -82,31 +87,13 @@ def _is_current_cluster_tree(tree: object) -> bool:
     return len(_validate_tree_limits(tree)) == 0
 
 
-def _client_ip(request: Request) -> str:
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
-
-
-def _is_local_dev_ip(ip: str) -> bool:
-    if ip in LOCAL_DEV_IPS:
-        return True
-    try:
-        return ip_address(ip).is_loopback
-    except ValueError:
-        return False
-
-
 async def _quota_for_ip(ip: str) -> dict:
-    if _is_local_dev_ip(ip):
-        used = 0
-    else:
-        used = await asyncio.to_thread(count_ingests_today, ip)
+    used = await asyncio.to_thread(count_ingests_today, ip) if LIMITS_ENABLED else 0
     return {
-        "limit": DAILY_INGEST_LIMIT,
+        "enabled": LIMITS_ENABLED,
+        "limit": VISITOR_DAILY_INGESTS,
         "used": used,
-        "remaining": max(0, DAILY_INGEST_LIMIT - used),
+        "remaining": max(0, VISITOR_DAILY_INGESTS - used),
         "resets_in_hours": 24,
     }
 
@@ -121,7 +108,23 @@ async def get_quota(request: Request):
     Return the caller's rolling 24-hour ingestion quota.
     Must stay above /repo/{repo_id} so FastAPI does not treat "quota" as an ID.
     """
-    return await _quota_for_ip(_client_ip(request))
+    return await _quota_for_ip(client_ip(request))
+
+
+@router.get("/repo/example")
+async def get_example_repo():
+    """
+    Return the example repo if it is already analyzed. Never starts an analysis.
+    Must stay above /repo/{repo_id}, like /repo/quota.
+    """
+    repo = await asyncio.to_thread(get_repo_by_github_url, EXAMPLE_REPO_URL)
+    if (
+        not repo
+        or repo["status"] != "ready"
+        or not _is_current_cluster_tree(repo.get("cluster_tree"))
+    ):
+        raise HTTPException(status_code=404, detail="example repo is not analyzed yet")
+    return {"repo_id": str(repo["id"]), "name": repo["name"], "questions": STARTER_QUESTIONS}
 
 
 @router.post("/repo", response_model=IngestResponse, status_code=202)
@@ -140,7 +143,7 @@ async def ingest_repo(body: IngestRequest, background_tasks: BackgroundTasks, re
     except RepoIngestionError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    client_ip = _client_ip(request)
+    ip = client_ip(request)
 
     existing_repo = await asyncio.to_thread(get_repo_by_github_url, github_url)
     if existing_repo is None and raw_github_url.rstrip("/") != github_url:
@@ -154,29 +157,31 @@ async def ingest_repo(body: IngestRequest, background_tasks: BackgroundTasks, re
         return IngestResponse(repo_id=str(existing_repo["id"]), status="ready")
 
     existing_repo_id = str(existing_repo["id"]) if existing_repo else None
-    should_log_ingest = not _is_local_dev_ip(client_ip)
+    should_log_ingest = LIMITS_ENABLED
     if existing_repo_id and should_log_ingest:
         should_log_ingest = not await asyncio.to_thread(
             has_recent_ingest_for_repo,
-            client_ip,
+            ip,
             existing_repo_id,
         )
 
     if should_log_ingest:
-        used = await asyncio.to_thread(count_ingests_today, client_ip)
-        if used >= DAILY_INGEST_LIMIT:
+        used = await asyncio.to_thread(count_ingests_today, ip)
+        if used >= VISITOR_DAILY_INGESTS:
             raise HTTPException(
                 status_code=429,
                 detail={
                     "error": "rate_limited",
                     "message": (
-                        f"You have reached the limit of {DAILY_INGEST_LIMIT} repository "
+                        f"You have reached the limit of {VISITOR_DAILY_INGESTS} repository "
                         "ingestions per day. Try again tomorrow."
                     ),
-                    "limit": DAILY_INGEST_LIMIT,
+                    "limit": VISITOR_DAILY_INGESTS,
                     "used": used,
                 },
             )
+
+    await asyncio.to_thread(spend_ingest, request)
 
     if existing_repo:
         repo_id = str(existing_repo["id"])
@@ -185,7 +190,7 @@ async def ingest_repo(body: IngestRequest, background_tasks: BackgroundTasks, re
         repo_id = await asyncio.to_thread(create_repo, github_url, name)
 
     if should_log_ingest:
-        await asyncio.to_thread(log_ingest, client_ip, repo_id)
+        await asyncio.to_thread(log_ingest, ip, repo_id)
 
     background_tasks.add_task(run_pipeline, repo_id, github_url)
 

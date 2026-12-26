@@ -23,6 +23,7 @@ from backend.db.database import create_schema, fail_in_progress_repos, get_lates
 from backend.routers.ingest import router as ingest_router
 from backend.routers.query import router as query_router
 from backend.routers.workflow import router as workflow_router
+from backend.services.limits import LIMITS_ENABLED
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -108,4 +109,5 @@ async def on_startup():
     create_schema()
     fail_in_progress_repos()
     logger.info("Codebase Explorer API starting up")
+    logger.info("Usage limits: %s", "on" if LIMITS_ENABLED else "off")
     logger.info("Docs available at /docs")

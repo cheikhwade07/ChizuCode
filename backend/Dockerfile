@@ -3,6 +3,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8080
+# Usage limits apply to the deployed backend only
+ENV USAGE_LIMITS=on
 
 WORKDIR /app
 

@@ -211,6 +211,21 @@ GEMINI_EMBED_TIMEOUT_SECONDS=45
 VOYAGE_EMBED_TIMEOUT_SECONDS=45
 ```
 
+### Usage Limits
+
+Limits apply to the deployed backend only. The Dockerfile sets `USAGE_LIMITS=on`; local development has no limits.
+
+| Limit | Per day |
+|---|---|
+| New repositories per visitor | 3 |
+| New repositories, whole site | 20 (`SITE_DAILY_INGESTS`) |
+| Questions and workflows per visitor | 30 (`VISITOR_DAILY_QUESTIONS`) |
+| Questions and workflows, whole site | 500 (`SITE_DAILY_QUESTIONS`) |
+
+The live site also limits questions to 500 characters and answers to 2,048 tokens.
+
+The "Try an example" button opens `EXAMPLE_REPO_URL` (this repository by default). It only appears once that repository has been analyzed.
+
 ## Deployment Notes
 
 The backend includes a Dockerfile at:

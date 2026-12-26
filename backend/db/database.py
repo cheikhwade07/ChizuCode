@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS repo_ingest_log (
 CREATE INDEX IF NOT EXISTS idx_ingest_log_ip_day
     ON repo_ingest_log (ip_address, ingested_at);
 
+-- usage_log: daily visitor and site-wide limits on the live site
+CREATE TABLE IF NOT EXISTS usage_log (
+    id          BIGSERIAL PRIMARY KEY,
+    kind        TEXT        NOT NULL,    -- question | ingest
+    ip_address  TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_log_kind_day
+    ON usage_log (kind, created_at);
+
 ALTER TABLE repos ADD COLUMN IF NOT EXISTS phase TEXT NOT NULL DEFAULT 'pending';
 """
 
@@ -337,6 +348,41 @@ def has_recent_ingest_for_repo(ip: str, repo_id: str) -> bool:
                 (ip, repo_id),
             )
             return cur.fetchone() is not None
+
+
+def consume_usage(
+    kind: str,
+    ip: str,
+    site_limit: int,
+    visitor_limit: int | None = None,
+) -> str | None:
+    """
+    Record one use of `kind`, unless a rolling 24-hour limit is reached.
+    Returns the limit that blocked it ("visitor" or "site"), or None if recorded.
+    """
+    with get_db(register_vectors=False) as conn:
+        with conn.cursor() as cur:
+            # One check at a time per kind, so parallel requests cannot pass the limit.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"usage:{kind}",))
+            cur.execute(
+                """
+                SELECT COUNT(*), COUNT(*) FILTER (WHERE ip_address = %s)
+                FROM usage_log
+                WHERE kind = %s
+                  AND created_at > NOW() - INTERVAL '24 hours'
+                """,
+                (ip, kind),
+            )
+            site_used, visitor_used = cur.fetchone()
+            if visitor_limit is not None and visitor_used >= visitor_limit:
+                return "visitor"
+            if site_used >= site_limit:
+                return "site"
+            cur.execute(
+                "INSERT INTO usage_log (kind, ip_address) VALUES (%s, %s)",
+                (kind, ip),
+            )
+            return None
 
 
 # ---------------------------------------------------------------------------
